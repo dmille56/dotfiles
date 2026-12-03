@@ -477,6 +477,9 @@ with constants;
     firefox-bin
     chromium
     google-chrome
+    
+    blender
+    godot
 
     # terminal editors
     xterm
@@ -1197,6 +1200,7 @@ with constants;
     config.font = wezterm.font_with_fallback({ 'DejaVuSansM Nerd Font Mono' })
     config.font_size = 13.0
     config.window_background_opacity = 0.85
+    config.text_background_opacity = 0.85
     config.enable_tab_bar = false
 
     -- Render on the CPU, so WezTerm does not require GPU rendering.
