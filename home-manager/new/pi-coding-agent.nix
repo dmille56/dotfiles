@@ -32,6 +32,7 @@ let
     name = "pi";
     runtimeInputs = [ pkgs.jq ];
     text = ''
+      export PI_OFFLINE=1
       export npm_config_prefix="${piNpmPrefix}"
       export npm_config_userconfig="${npmUserConfig}"
 
