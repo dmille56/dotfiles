@@ -28,7 +28,7 @@ in with constants;
     # openclawNoTools
     # openclaw-gateway
     
-    nvtopPackages.nvidia
+    nvtop
   ];
 
   programs.plannotator-agent.tailscale.enable = true;
