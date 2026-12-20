@@ -2,11 +2,6 @@
 
 let
   constants = import ./common-constants.nix; 
-  # Keep Neovide on the 0.16.2 package from a known-good Nixpkgs revision
-  # while nixpkgs-unstable's 0.17.1 source is missing Cargo.lock.
-  neovidePkgs = import (builtins.fetchTarball {
-    url = "https://github.com/NixOS/nixpkgs/archive/55ba7f49ef2962b42cbd126522b7df5f95037679.tar.gz";
-  }) { system = "x86_64-linux"; };
 in
 {
   imports =
@@ -14,12 +9,6 @@ in
       ./desktop-hardware-configuration.nix
       ./common-configuration.nix
     ];
-
-  nixpkgs.overlays = [
-    (final: prev: {
-      neovide = neovidePkgs.neovide;
-    })
-  ];
 
   networking.hostName = "${constants.my-desktop-hostname}"; # Define your hostname.
 
