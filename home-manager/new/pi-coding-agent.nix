@@ -23,6 +23,10 @@ let
     "npm:@juicesharp/rpiv-ask-user-question"
     "npm:@juicesharp/rpiv-todo"
     "npm:pi-rtk-optimizer"
+    # Pinned to 1.0.0: v1.0.1+ stopped rendering its own widget and only
+    # publishes the status line to globalThis for the author's companion
+    # extension, so a standalone install would show nothing.
+    "npm:pi-session-timer@1.0.0"
     "git:github.com/cgxeiji/pi-emote"
     "git:github.com/dmille56/openvibes"
     "git:github.com/dmille56/pi-piper-tts"
@@ -82,17 +86,49 @@ let
 
   piInstallPackages = pkgs.writeShellApplication {
     name = "pi-install-packages";
+    runtimeInputs = [ pkgs.jq ];
     text = ''
       set -eu
       mkdir -p "${piNpmPrefix}"
 
       for pkg in ${lib.concatStringsSep " " piPackages}; do
         case "$pkg" in
-          npm:*) pkg_name="''${pkg#npm:}" ;;
-          *) pkg_name="$pkg" ;;
+          npm:*)
+            pkg_name="''${pkg#npm:}"
+            # The install-dir check needs the bare package name, so strip a
+            # pinned @version suffix; a leading @scope must survive
+            # (@scope/name and @scope/name@1.2.3).
+            pkg_dir="$pkg_name"
+            pinned_version=""
+            case "$pkg_name" in
+              *@*)
+                bare_name="''${pkg_name%@*}"
+                if [ -n "$bare_name" ]; then
+                  pkg_dir="$bare_name"
+                  pinned_version="''${pkg_name##*@}"
+                fi
+                ;;
+            esac
+            ;;
+          *) pkg_name="$pkg"; pkg_dir="$pkg"; pinned_version="" ;;
         esac
 
-        if [ ! -d "${piNpmPrefix}/lib/node_modules/$pkg_name" ]; then
+        # Pi loads npm packages from its own managed directory
+        # (~/.pi/agent/npm/node_modules), not the global npm prefix, so the
+        # installed-version check must read from there.
+        pkg_install_dir="${piAgentNpmPrefix}/$pkg_dir"
+        needs_install=0
+        if [ ! -d "$pkg_install_dir" ]; then
+          needs_install=1
+        elif [ -n "$pinned_version" ]; then
+          # An existing directory is not enough for a pinned spec: a stale or
+          # incompatible version left over from an unpinned install would be
+          # kept forever, so reinstall on mismatch.
+          installed_version="$(jq -r '.version // empty' "$pkg_install_dir/package.json" 2>/dev/null || true)"
+          [ "$installed_version" = "$pinned_version" ] || needs_install=1
+        fi
+
+        if [ "$needs_install" = 1 ]; then
           PATH="${pkgs.git}/bin:${pkgs.nodejs}/bin:$PATH" \
             npm_config_prefix="${piNpmPrefix}" \
             npm_config_userconfig="${npmUserConfig}" \
