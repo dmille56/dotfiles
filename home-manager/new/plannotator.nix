@@ -97,7 +97,7 @@ let
     tuicr-review = pkgs.writeText "tuicr-review-SKILL.md" ''
       ---
       name: tuicr-review
-      description: Review the current working tree or a GitHub/GitLab pull request with tuicr in a tmux popup. Use when asked for a code review.
+      description: Review the working tree or a GitHub/GitLab PR with tuicr in a tmux popup. Use when asked for a code review.
       ---
 
       Run `${launcher}/bin/plannotator-agent --tuicr-review` to review the current
