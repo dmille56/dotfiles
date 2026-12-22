@@ -23,10 +23,15 @@ let
     "npm:@juicesharp/rpiv-ask-user-question"
     "npm:@juicesharp/rpiv-todo"
     "npm:pi-rtk-optimizer"
-    # Pinned to 1.0.0: v1.0.1+ stopped rendering its own widget and only
-    # publishes the status line to globalThis for the author's companion
-    # extension, so a standalone install would show nothing.
-    "npm:pi-session-timer@1.0.0"
+    # Fork of npm:pi-session-timer. Upstream 1.0.0 drew a widget below the
+    # editor that repainted every second, which broke Collie's send
+    # verification (it reads the input box and the rows under it, so sends to
+    # pi were refused as "unconfirmed"). Upstream 1.0.1 stopped rendering on
+    # its own and only publishes the line to globalThis for the author's
+    # companion extension; this fork renders via ctx.ui.setStatus() into the
+    # existing footer row (and still publishes the global), so it works
+    # standalone and stays compatible with screen-reading tools.
+    "git:github.com/dmille56/pi-session-timer"
     "git:github.com/cgxeiji/pi-emote"
     "git:github.com/dmille56/openvibes"
     "git:github.com/dmille56/pi-piper-tts"

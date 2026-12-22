@@ -1,5 +1,10 @@
 theme = "dracula"
 client_id = "1834dbaebb5b4296886285ab8476996c"
+# Route playlist GETs through our own client first instead of always using the
+# shared ncspot client (Spotify rate-limits it heavily -> 429s, #1099/#1093).
+# 4xx responses still fall back to ncspot once, so Spotify-generated playlists
+# keep working via the fallback. See aome510/spotify-player#1099.
+ncspot_only_get_endpoints = []
 client_port = 8080
 playback_format = """
 {track} • {artists}
