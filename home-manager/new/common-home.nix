@@ -24,6 +24,8 @@
   xmonadHomeDir = "${config.home.homeDirectory}/.xmonad";
   xmonadCompiledBin = "${xmonadHomeDir}/xmonad-x86_64-linux";
   xmonadBuiltFromMarker = "${xmonadHomeDir}/.xmonad-built-from";
+  blenderMcp = pkgs.callPackage ../../nix/blender-mcp.nix {};
+  blenderMcpCommand = "${blenderMcp}/bin/mcp-for-blender";
   gooseConfig = pkgs.writeText "goose-config.yaml" (builtins.toJSON {
     active_provider = "openrouter";
     providers.openrouter = {
@@ -71,6 +73,14 @@
         enabled = true;
         type = "stdio";
         cmd = "${pkgs.callPackage ../../nix/scrcpy-mcp.nix {}}/bin/scrcpy-mcp";
+        timeout = 300;
+      };
+      blender = {
+        name = "blender";
+        display_name = "Blender";
+        enabled = true;
+        type = "stdio";
+        cmd = blenderMcpCommand;
         timeout = 300;
       };
     };
@@ -479,6 +489,7 @@ with constants;
     google-chrome
     
     blender
+    blenderMcp
     godot
 
     # terminal editors
@@ -578,6 +589,19 @@ with constants;
 
   home.activation.installPlaywrightCli = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     ${playwrightCliInstall}/bin/playwright-cli-install
+  '';
+
+  # Enable Interface: MCP for Blender in Blender's Add-ons preferences, then
+  # start the server from the 3D viewport sidebar.
+  xdg.configFile."blender/${lib.versions.majorMinor pkgs.blender.version}/scripts/addons/blender_mcp.py".source =
+    "${blenderMcp}/share/blender-mcp/blender_mcp.py";
+
+  # Codex keeps its own mutable configuration. Register once and use the
+  # profile command so subsequent Home Manager upgrades update the server.
+  home.activation.registerBlenderMcp = lib.hm.dag.entryAfter [ "installPackages" ] ''
+    if ! ${pkgs.codex}/bin/codex mcp get blender >/dev/null 2>&1; then
+      run ${pkgs.codex}/bin/codex mcp add blender -- ${config.home.profileDirectory}/bin/mcp-for-blender
+    fi
   '';
 
   # :NOTE: programs config starts here
@@ -1510,6 +1534,11 @@ with constants;
         command = [ "${pkgs.callPackage ../../nix/scrcpy-mcp.nix {}}/bin/scrcpy-mcp" ];
         enabled = true;
       };
+      blender = {
+        type = "local";
+        command = [ blenderMcpCommand ];
+        disabled = false;
+      };
     };
   };
 
@@ -1541,6 +1570,10 @@ with constants;
       };
       android = {
         command = "${pkgs.callPackage ../../nix/scrcpy-mcp.nix {}}/bin/scrcpy-mcp";
+        disabled = false;
+      };
+      blender = {
+        command = blenderMcpCommand;
         disabled = false;
       };
     };
@@ -1585,18 +1618,22 @@ with constants;
         command = "${pkgs.callPackage ../../nix/scrcpy-mcp.nix {}}/bin/scrcpy-mcp";
         description = "Android device control via ADB and scrcpy";
       };
+      blender = {
+        command = blenderMcpCommand;
+        description = "Control and inspect a running Blender session";
+      };
     };
   };
 
-  programs.bluePrinceParlorSolverSkill = {
-    enable = true;
-    installFor = [
-      # "claude"
-      # "opencode"
-      # "pi"
-      "agents"
-    ];
-  };
+  # programs.bluePrinceParlorSolverSkill = {
+  #   enable = true;
+  #   installFor = [
+  #     # "claude"
+  #     # "opencode"
+  #     # "pi"
+  #     "agents"
+  #   ];
+  # };
   
   # home.file.".config/rtk/config.toml".text = ''
   #   [hooks]
