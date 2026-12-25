@@ -40,9 +40,15 @@
     
     # :NOTE: we're pinning ollama because I'm getting tired of updating everytime i update nixpkgs lol
     ollama-revision.url = "github:NixOS/nixpkgs/efe6f071ede9d21c37462d2d6682d5e670099684";
+    # Keep the CUDA build stable across routine nixpkgs updates.
+    llama-cpp-revision.url = "github:nixos/nixpkgs/c6886d43ba48ee635b6fdd0959ce725b4d72efd2";
 
     # :NOTE: keep the Kokoro/ONNX Runtime Python closure from rebuilding on normal nixpkgs updates.
     kokoro-onnx-revision.url = "github:NixOS/nixpkgs/01fbdeef22b76df85ea168fbfe1bfd9e63681b30";
+
+    # :NOTE: ComfyUI with prebuilt CUDA PyTorch wheels (desktop has an RTX 4070).
+    # Pinned to a release tag; bump deliberately via `nix flake lock --update-input comfyui-nix`.
+    comfyui-nix.url = "github:utensils/comfyui-nix/v0.50.0";
 
     home-manager = {
       url = "github:nix-community/home-manager";
@@ -101,7 +107,7 @@
 
   };
 
-  outputs = inputs@{ nixpkgs, home-manager, sops-nix, nix-openclaw, aider-chat-full-revision, ollama-revision, kokoro-onnx-revision, drawiterm, llm-agents, opentmux, jobspy-plugin, blue-prince-parlor-solver, ... }:
+  outputs = inputs@{ nixpkgs, home-manager, sops-nix, nix-openclaw, aider-chat-full-revision, ollama-revision, llama-cpp-revision, kokoro-onnx-revision, comfyui-nix, drawiterm, llm-agents, opentmux, jobspy-plugin, blue-prince-parlor-solver, ... }:
     let
       const = import (builtins.toPath "/home/dono/dotfiles/home-manager/new/common-constants.nix");
       hostSystem = "x86_64-linux";
@@ -110,6 +116,10 @@
         llm-agents = llm-agents.packages.${final.stdenv.hostPlatform.system};
       };
       ollamaPkgs = import ollama-revision {
+        system = hostSystem;
+        config.allowUnfree = true;
+      };
+      llamaCppPkgs = import llama-cpp-revision {
         system = hostSystem;
         config.allowUnfree = true;
       };
@@ -140,8 +150,9 @@
         gogcli = inputs.nix-steipete-tools.packages.${prev.stdenv.hostPlatform.system}.gogcli;
       };
       
-      ollama-overlay = final: prev: {
+      local-ai-overlay = final: prev: {
         ollama-cuda = ollamaPkgs.ollama-cuda;
+        llama-cpp-cuda = llamaCppPkgs.llama-cpp.override { cudaSupport = true; };
       };
 
       tmux-animated-overlay = final: prev: {
@@ -220,11 +231,12 @@
               openclaw-gateway-fixed-overlay
               drawiterm.overlays.default
               gogcli-overlay
-              ollama-overlay
+              local-ai-overlay
               tmux-animated-overlay
               opentmux.overlays.default
               llm-agents-cache-overlay
               jobspy-plugin.overlays.default
+              comfyui-nix.overlays.default # provides pkgs.comfy-ui / pkgs.comfy-ui-cuda
             ]; 
           }
 

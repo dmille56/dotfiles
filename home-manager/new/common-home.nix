@@ -367,7 +367,11 @@ with constants;
 
     powershell
     tmux
-    pkgsWithRangerHighlightFix.ranger
+    # The Python wheel registers its metadata under ranger-fm.
+    (pkgsWithRangerHighlightFix.ranger.overrideAttrs (old:
+      lib.optionalAttrs (old.version == "1.9.4-unstable-2026-11-26") {
+        pname = "ranger-fm";
+      }))
     fzf
     python3
     ripgrep
@@ -429,7 +433,12 @@ with constants;
 
     #tuir # rtv
     ddgr
-    buku
+    # Buku 5.1.1 still reports 5.1 in its Python package metadata.
+    (if buku.version == "5.1.1" then buku.overrideAttrs (old: {
+      postPatch = (old.postPatch or "") + ''
+        substituteInPlace buku.py --replace-fail "__version__ = '5.1'" "__version__ = '5.1.1'"
+      '';
+    }) else buku)
     w3m
     ncdu
     youtube-tui

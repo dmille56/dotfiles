@@ -24,7 +24,12 @@ in with constants;
     obs-studio
 
     ollama-cuda
-    (llama-cpp.override { cudaSupport = true; })
+    llama-cpp-cuda
+
+    # :NOTE: ComfyUI with CUDA (prebuilt torch wheels); data/models live in
+    # ~/.config/comfy-ui. Run with `comfy-ui --open` (add `--enable-manager`
+    # for ComfyUI-Manager). RTX 4070 is supported by the bundled wheels.
+    comfy-ui-cuda
     # openclawNoTools
     # openclaw-gateway
     

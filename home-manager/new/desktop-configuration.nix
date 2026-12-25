@@ -12,6 +12,20 @@ in
 
   networking.hostName = "${constants.my-desktop-hostname}"; # Define your hostname.
 
+  # :NOTE: binary caches for comfy-ui-cuda (per the utensils/comfyui-nix README:
+  # comfyui.cachix for the ComfyUI env, nix-community for CUDA packages).
+  # cache.nixos.org stays available: nixpkgs appends it via mkAfter.
+  nix.settings = {
+    substituters = [
+      "https://comfyui.cachix.org"
+      "https://nix-community.cachix.org"
+    ];
+    trusted-public-keys = [
+      "comfyui.cachix.org-1:33mf9VzoIjzVbp0zwj+fT51HG0y31ZTK3nzYZAX0rec="
+      "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
+    ];
+  };
+
   environment.systemPackages = with pkgs; [
     x11vnc
   ];
