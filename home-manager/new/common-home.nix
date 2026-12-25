@@ -26,6 +26,15 @@
   xmonadBuiltFromMarker = "${xmonadHomeDir}/.xmonad-built-from";
   blenderMcp = pkgs.callPackage ../../nix/blender-mcp.nix {};
   blenderMcpCommand = "${blenderMcp}/bin/mcp-for-blender";
+  comfyMcp = pkgs.callPackage ../../nix/comfy-mcp.nix {};
+  comfyCli = pkgs.callPackage ../../nix/comfy-cli.nix {};
+  comfyMcpCommand = pkgs.writeShellScript "comfy-mcp-local" ''
+    export COMFY_LOCAL_URL=http://127.0.0.1:8188
+    export COMFY_BIN=${comfyCli}/bin/comfy
+    exec ${comfyMcp}/bin/comfy-mcp
+  '';
+  rofiBuku = import ../../nix/rofi-buku.nix { inherit pkgs; };
+  bukuFixed = rofiBuku.passthru.buku;
   gooseConfig = pkgs.writeText "goose-config.yaml" (builtins.toJSON {
     active_provider = "openrouter";
     providers.openrouter = {
@@ -74,6 +83,14 @@
         type = "stdio";
         cmd = "${pkgs.callPackage ../../nix/scrcpy-mcp.nix {}}/bin/scrcpy-mcp";
         timeout = 300;
+      };
+      comfy-local = {
+        name = "comfy-local";
+        display_name = "ComfyUI";
+        enabled = true;
+        type = "stdio";
+        cmd = "${comfyMcpCommand}";
+        timeout = 600;
       };
       blender = {
         name = "blender";
@@ -434,11 +451,7 @@ with constants;
     #tuir # rtv
     ddgr
     # Buku 5.1.1 still reports 5.1 in its Python package metadata.
-    (if buku.version == "5.1.1" then buku.overrideAttrs (old: {
-      postPatch = (old.postPatch or "") + ''
-        substituteInPlace buku.py --replace-fail "__version__ = '5.1'" "__version__ = '5.1.1'"
-      '';
-    }) else buku)
+    bukuFixed
     w3m
     ncdu
     youtube-tui
@@ -459,7 +472,7 @@ with constants;
     (import ../../nix/ytcomments.nix { inherit pkgs; })
     (import ../../nix/play-yt-script.nix)
     (import ../../nix/play-yt-script-format.nix)
-    (import ../../nix/rofi-buku.nix)
+    rofiBuku
     (import ../../nix/my-tts.nix)
     (import ../../nix/kokoro-tts.nix { pkgs = kokoroOnnxPkgs; })
     (import ../../nix/trayer-padding-icon.nix { inherit stdenv; })
@@ -1548,6 +1561,11 @@ with constants;
         command = [ blenderMcpCommand ];
         disabled = false;
       };
+      comfy-local = {
+        type = "local";
+        command = [ "${comfyMcpCommand}" ];
+        disabled = false;
+      };
     };
   };
 
@@ -1583,6 +1601,10 @@ with constants;
       };
       blender = {
         command = blenderMcpCommand;
+        disabled = false;
+      };
+      comfy-local = {
+        command = "${comfyMcpCommand}";
         disabled = false;
       };
     };
@@ -1630,6 +1652,10 @@ with constants;
       blender = {
         command = blenderMcpCommand;
         description = "Control and inspect a running Blender session";
+      };
+      comfy-local = {
+        command = "${comfyMcpCommand}";
+        description = "Run saved workflows on local ComfyUI";
       };
     };
   };

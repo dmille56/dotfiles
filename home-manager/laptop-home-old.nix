@@ -163,7 +163,7 @@ in
     # (import ../nix/ChatGPT/ChatGPT-CLI.nix)
     (import ../nix/play-yt-script.nix)
     (import ../nix/play-yt-script-format.nix)
-    (import ../nix/rofi-buku.nix)
+    (import ../nix/rofi-buku.nix { inherit pkgs; })
     (import ../nix/my-tts.nix)
     (import ../nix/trayer-padding-icon.nix { inherit stdenv; })
     (import ../nix/fireplace.nix { inherit lib stdenv fetchgit ncurses5; })
