@@ -626,6 +626,12 @@ with constants;
     fi
   '';
 
+  home.activation.registerComfyMcp = lib.hm.dag.entryAfter [ "installPackages" ] ''
+    if ! ${pkgs.codex}/bin/codex mcp get comfy-local >/dev/null 2>&1; then
+      run ${pkgs.codex}/bin/codex mcp add comfy-local -- ${comfyMcpCommand}
+    fi
+  '';
+
   # :NOTE: programs config starts here
 
   programs.yazi = {
