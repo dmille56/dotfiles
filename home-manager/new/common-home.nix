@@ -33,6 +33,11 @@
     export COMFY_BIN=${comfyCli}/bin/comfy
     exec ${comfyMcp}/bin/comfy-mcp
   '';
+  godotMcpCommand = "${pkgs.godot-mcp}/bin/godot-mcp";
+  godotMcpEnv = {
+    GODOT_PATH = "${pkgs.godot}/bin/godot";
+    DEBUG = "true";
+  };
   rofiBuku = import ../../nix/rofi-buku.nix { inherit pkgs; };
   bukuFixed = rofiBuku.passthru.buku;
   gooseConfig = pkgs.writeText "goose-config.yaml" (builtins.toJSON {
@@ -98,6 +103,15 @@
         enabled = true;
         type = "stdio";
         cmd = blenderMcpCommand;
+        timeout = 300;
+      };
+      godot = {
+        name = "godot";
+        display_name = "Godot";
+        enabled = true;
+        type = "stdio";
+        cmd = godotMcpCommand;
+        envs = godotMcpEnv;
         timeout = 300;
       };
     };
@@ -513,6 +527,7 @@ with constants;
     blender
     blenderMcp
     godot
+    godot-mcp
 
     # terminal editors
     xterm
@@ -629,6 +644,15 @@ with constants;
   home.activation.registerComfyMcp = lib.hm.dag.entryAfter [ "installPackages" ] ''
     if ! ${pkgs.codex}/bin/codex mcp get comfy-local >/dev/null 2>&1; then
       run ${pkgs.codex}/bin/codex mcp add comfy-local -- ${comfyMcpCommand}
+    fi
+  '';
+
+  home.activation.registerGodotMcp = lib.hm.dag.entryAfter [ "installPackages" ] ''
+    if ! ${pkgs.codex}/bin/codex mcp get godot >/dev/null 2>&1; then
+      run ${pkgs.codex}/bin/codex mcp add godot \
+        --env GODOT_PATH=${pkgs.godot}/bin/godot \
+        --env DEBUG=true \
+        -- ${config.home.profileDirectory}/bin/godot-mcp
     fi
   '';
 
@@ -1572,6 +1596,12 @@ with constants;
         command = [ "${comfyMcpCommand}" ];
         disabled = false;
       };
+      godot = {
+        type = "local";
+        command = [ godotMcpCommand ];
+        environment = godotMcpEnv;
+        enabled = true;
+      };
     };
   };
 
@@ -1611,6 +1641,11 @@ with constants;
       };
       comfy-local = {
         command = "${comfyMcpCommand}";
+        disabled = false;
+      };
+      godot = {
+        command = godotMcpCommand;
+        env = godotMcpEnv;
         disabled = false;
       };
     };
@@ -1662,6 +1697,11 @@ with constants;
       comfy-local = {
         command = "${comfyMcpCommand}";
         description = "Run saved workflows on local ComfyUI";
+      };
+      godot = {
+        command = godotMcpCommand;
+        env = godotMcpEnv;
+        description = "Control the Godot editor and projects";
       };
     };
   };
