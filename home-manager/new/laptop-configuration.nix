@@ -30,6 +30,15 @@ in
     };
   };
 
+  # Battery/power diagnostics. powertop needs root for its measurements and
+  # tuning suggestions, so keep it in the system profile: `sudo powertop`.
+  # The msr module gives powertop /dev/cpu/*/msr, which its Idle stats and
+  # Frequency stats tabs read; without it those tabs are mostly empty.
+  environment.systemPackages = with pkgs; [
+    powertop
+  ];
+  boot.kernelModules = [ "msr" ];
+
   # Configure network proxy if necessary
   # networking.proxy.default = "http://user:password@proxy:port/";
   # networking.proxy.noProxy = "127.0.0.1,localhost,internal.domain";

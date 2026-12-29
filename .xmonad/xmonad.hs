@@ -157,9 +157,15 @@ audioRaiseVolumeCommand = "amixer -D pulse sset Master 5%+; notify-send -i audio
 
 myStartupHook :: MyConfigMachine -> MyConfigBar -> X ()
 myStartupHook myConfigMachine myConfigBar = do
-  spawnOnce $ case myConfigMachine of
-    Desktop -> "picom --config ~/.config/picom/picom.conf --backend glx"
-    Laptop -> "picom --config ~/.config/picom/picom.conf --backend xrender"
+  -- glx on both machines: picom's xrender backend rejects the dual_kawase blur
+  -- from picom.conf ("Blur method 'dual_kawase' is not compatible with the
+  -- 'xrender' backend"), so the laptop was silently running without blur.
+  spawnOnce "picom --config ~/.config/picom/picom.conf --backend glx"
+  -- The dock's DisplayLink outputs come up at 3840x2160, which makes the
+  -- pointer blink in and out on the laptop panel (4K@60 and 4K@30 both blink,
+  -- 1920x1080 is steady). Keep them off; `dock-display safe` (Mod+Shift+r)
+  -- brings them back capped at 1080p.
+  when (myConfigMachine == Laptop) $ spawnOnce "dock-display off"
   spawnOnce "xfsettingsd"
   case myConfigBar of
     XMobar -> spawnOnce "stalonetray --geometry 1x1-0-0 --grow-gravity SE --icon-gravity SE --icon-size 16 --slot-size 24 --sticky --window-type dock --window-layer top --window-strut none --transparent --tint-color '#282A36'"
@@ -220,7 +226,9 @@ main = do
                              ((myModMask, xK_y), spawn "ytfzf -D"),
                              ((myModMask .|. shiftMask, xK_y), spawn ("notify-send -t 3000 ' MyConfigMachine: " ++ (show myConfigMachine) ++ "'")),
                              ((myModMask, xK_r), spawn "xmodmap -e 'keycode 127 = Insert'"), -- Remaps 'Pause Break' key to Insert key
-                             ((myModMask .|. shiftMask, xK_r), spawn "xrandr --output DP-4 --auto --right-of DP-0"), -- Set Monitors to Extend Mode (instead of mirror mode)
+                             ((myModMask .|. shiftMask, xK_r), spawn $ case myConfigMachine of -- Set Monitors to Extend Mode (instead of mirror mode)
+                                Desktop -> "xrandr --output DP-4 --auto --right-of DP-0"
+                                Laptop -> "dock-display toggle"), -- dock screens on/off, capped (see dock-display)
                              ((myModMask, xK_backslash), openScratchPad hasNixGL "term"),
                              ((myModMask .|. shiftMask, xK_backslash), openScratchPad hasNixGL "lazygit"),
                              ((myModMask, xK_bracketright), openScratchPad hasNixGL "btm"),
