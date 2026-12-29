@@ -165,7 +165,13 @@ myStartupHook myConfigMachine myConfigBar = do
   -- pointer blink in and out on the laptop panel (4K@60 and 4K@30 both blink,
   -- 1920x1080 is steady). Keep them off; `dock-display safe` (Mod+Shift+r)
   -- brings them back capped at 1080p.
-  when (myConfigMachine == Laptop) $ spawnOnce "dock-display off"
+  --
+  -- evdi lights the outputs a second or two *after* xmonad starts, so a single
+  -- `dock-display off` here is a no-op; the 4K output then pushes polybar's
+  -- bottom strut below the panel and windows cover the bar. Poll every 2s for
+  -- up to a minute, turning the outputs off as soon as they appear.
+  when (myConfigMachine == Laptop) $
+    spawnOnce "end=$(( $(date +%s) + 60 )); while [ $(date +%s) -lt $end ]; do if dock-display list | grep -qE '^active: +none$'; then sleep 2; else dock-display off; break; fi; done"
   spawnOnce "xfsettingsd"
   case myConfigBar of
     XMobar -> spawnOnce "stalonetray --geometry 1x1-0-0 --grow-gravity SE --icon-gravity SE --icon-size 16 --slot-size 24 --sticky --window-type dock --window-layer top --window-strut none --transparent --tint-color '#282A36'"
