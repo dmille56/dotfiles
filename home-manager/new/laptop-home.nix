@@ -77,6 +77,130 @@ let
     '';
   };
 
+  # :NOTE: nothing in an xmonad session consumes UPower's WarningLevel signal, so
+  # low-battery warnings are otherwise invisible. Fires once per threshold per
+  # discharge cycle (re-arming on charge) and warns early on a heavy draw, because
+  # this laptop's worn pack can fall from 40% to dead in a few minutes.
+  batteryNotify = pkgs.writeShellApplication {
+    name = "battery-notify";
+    runtimeInputs = [ pkgs.coreutils pkgs.gawk pkgs.libnotify ];
+    text = ''
+      battery="''${BATTERY_PATH:-/sys/class/power_supply/BAT0}"
+      thresholds="''${BATTERY_NOTIFY_THRESHOLDS:-40 25 15 8}"
+      critical_below="''${BATTERY_NOTIFY_CRITICAL_BELOW:-15}"
+      heavy_watts="''${BATTERY_HEAVY_WATTS:-20}"
+      poll="''${BATTERY_NOTIFY_INTERVAL:-15}"
+      repeat_secs="''${BATTERY_NOTIFY_REPEAT:-60}"
+
+      if [ ! -r "$battery/capacity" ]; then
+        echo "battery-notify: no readable battery at $battery" >&2
+        exit 1
+      fi
+
+      read -ra limits <<< "$thresholds"
+
+      sysfs() {
+        if [ -r "$battery/$1" ]; then
+          cat "$battery/$1"
+        else
+          printf '0'
+        fi
+      }
+
+      notify() {
+        local urgency="$1" title="$2" body="$3" expiry=15000
+        if [ "$urgency" = critical ]; then
+          expiry=30000
+        fi
+        # A missing notification daemon must not kill the watcher.
+        notify-send --app-name=Battery --urgency="$urgency" \
+          --icon=battery-caution --expire-time="$expiry" "$title" "$body" || true
+      }
+
+      # Thresholds already announced in this discharge cycle.
+      fired=" "
+      heavy_done=0
+      last_repeat=0
+
+      while :; do
+        capacity="$(sysfs capacity)"
+        status="$(sysfs status)"
+
+        case "$status" in
+          Charging | Full)
+            fired=" "
+            heavy_done=0
+            last_repeat=0
+            ;;
+          Discharging)
+            voltage="$(sysfs voltage_now)"
+            current="$(sysfs current_now)"
+            charge_now="$(sysfs charge_now)"
+
+            # Live watts and minutes-to-empty from the current discharge rate.
+            read -r watts minutes <<< "$(awk \
+              -v v="$voltage" -v i="$current" -v c="$charge_now" 'BEGIN {
+                p = v * i / 1e12
+                e = c * v / 1e12
+                m = (p > 0) ? e / p * 60 : 0
+                printf "%.1f %.0f", p, m
+              }')"
+            now="$(date +%s)"
+
+            # At most one toast per sample: announce the highest threshold just
+            # crossed, then retire everything below it, so a fast drop does not
+            # stack three notifications at once.
+            crossed=""
+            for t in "''${limits[@]}"; do
+              if [ "$capacity" -le "$t" ]; then
+                case " $fired " in
+                  *" $t "*) : ;;
+                  *) if [ -z "$crossed" ]; then crossed="$t"; fi ;;
+                esac
+              fi
+            done
+            if [ -n "$crossed" ]; then
+              for t in "''${limits[@]}"; do
+                if [ "$capacity" -le "$t" ]; then
+                  fired="$fired $t"
+                fi
+              done
+              if [ "$crossed" -le "$critical_below" ]; then
+                notify critical "Battery ''${capacity}%" \
+                  "About ''${minutes} min left at ''${watts} W. Plug in now."
+              else
+                notify normal "Battery ''${capacity}%" \
+                  "About ''${minutes} min left at ''${watts} W."
+              fi
+              last_repeat="$now"
+            fi
+
+            # A worn pack under a heavy load is how this laptop died in minutes.
+            if [ "$heavy_done" -eq 0 ] \
+              && awk -v w="$watts" -v h="$heavy_watts" 'BEGIN { exit !(w >= h) }'; then
+              heavy_done=1
+              last_repeat="$now"
+              notify normal "Heavy draw on battery: ''${watts} W" \
+                "About ''${minutes} min left. Close something or plug in."
+            fi
+
+            # Keep nagging at the lowest threshold; the gauge can collapse before
+            # UPower's own critical action gets a chance to run.
+            lowest="''${limits[-1]}"
+            if [ "$capacity" -le "$lowest" ] \
+              && [ "$((now - last_repeat))" -ge "$repeat_secs" ]; then
+              last_repeat="$now"
+              notify critical "Battery ''${capacity}%" \
+                "About ''${minutes} min left. Plug in now."
+            fi
+            ;;
+        esac
+
+        sleep "$poll"
+      done
+    '';
+  };
+
   # :NOTE: the ThinkPad Hybrid dock drives its video ports through DisplayLink
   # (evdi), which exposes them as DVI-I-<card>-<output>. Driving one of those at
   # 3840x2160 makes the pointer blink in and out on the laptop's own panel
@@ -201,6 +325,7 @@ in with constants;
     xmessage # :NOTE: added
     x2goclient # :NOTE: added
     batteryLogger # :NOTE: battery drain logging
+    batteryNotify # :NOTE: low-battery notifications
     dockDisplay # :NOTE: cap the dock's DisplayLink outputs (cursor blink)
 
     kdePackages.dolphin
@@ -217,6 +342,19 @@ in with constants;
       Restart = "always";
       RestartSec = 10;
       Nice = 19;
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
+
+  systemd.user.services.battery-notify = {
+    Unit = {
+      Description = "Low-battery notifications for a worn pack";
+    };
+    Service = {
+      ExecStart = "${batteryNotify}/bin/battery-notify";
+      Restart = "always";
+      RestartSec = 10;
+      Nice = 10;
     };
     Install.WantedBy = [ "default.target" ];
   };
